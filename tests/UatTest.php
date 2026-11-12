@@ -31,5 +31,10 @@ class UatTest extends TestCase
 
         $unknown = $gateway->fetchTransaction(['transactionReference' => '00000000-0000-0000-0000-000000000000'])->send();
         $this->assertNull($unknown->getOrderStatus());
+
+        // refund.do exists and answers; an unpaid order cannot be refunded
+        $refund = $gateway->refund(['transactionReference' => $register->getTransactionReference(), 'amount' => '1.10'])->send();
+        $this->assertFalse($refund->isSuccessful());
+        $this->assertSame('7', $refund->getCode(), (string) $refund->getMessage());
     }
 }

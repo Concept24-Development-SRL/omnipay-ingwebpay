@@ -186,6 +186,64 @@ class GatewayTest extends TestCase
         $this->assertSame('System error', $void->getMessage());
     }
 
+    public function test_refund_sends_the_amount_in_bani_full_or_partial(): void
+    {
+        $gateway      = $this->gateway(answer: '{"errorCode":"0","errorMessage":"Success"}');
+        $full         = $gateway->refund(['transactionReference' => 'abc', 'amount' => '122.89'])->send();
+        $this->answer = ['{"errorCode":"7","errorMessage":"Refund is impossible for current transaction state"}'];
+        $refused      = $gateway->refund(['transactionReference' => 'abc', 'amount' => '1.10'])->send();
+
+        $this->assertStringEndsWith('/refund.do', $this->sent[0]['uri']);
+        $this->assertSame(['userName' => 'API_USER', 'password' => 'secret', 'orderId' => 'abc', 'amount' => '12289'], $this->sent[0]['body']);
+        $this->assertTrue($full->isSuccessful());
+        $this->assertSame('abc', $full->getTransactionReference());
+        $this->assertSame('110', $this->sent[1]['body']['amount']);
+        $this->assertFalse($refused->isSuccessful());
+        $this->assertSame('7', $refused->getCode());
+        $this->assertSame('Refund is impossible for current transaction state', $refused->getMessage());
+    }
+
+    public function test_refund_without_an_amount_is_refused_before_calling_ing(): void
+    {
+        $this->expectException(InvalidRequestException::class);
+
+        try {
+            $this->gateway()->refund(['transactionReference' => 'abc'])->send();
+        } finally {
+            $this->assertSame([], $this->sent);
+        }
+    }
+
+    /** Real answer from ING's test environment (declined card), plus the approval code a paid order carries. */
+    public function test_card_details_from_the_status(): void
+    {
+        $answer = '{"errorCode":"0","errorMessage":"Success","orderNumber":"55812200","orderStatus":6,"actionCode":101,"actionCodeDescription":"Wrong expiry date.",'
+            .'"amount":123,"currency":"946","date":1794477800798,"orderDescription":"C24 test plata","merchantOrderParams":[],'
+            .'"attributes":[{"name":"mdOrder","value":"7329056f-7ab7-4b6d-9118-36bc15c5d2f0"}],'
+            .'"cardAuthInfo":{"expiration":"202705","cardholderName":"TEST C","pan":"466286**6040","approvalCode":"123456"}}';
+        $response = $this->gateway(answer: $answer)->fetchTransaction(['transactionReference' => '7329056f-7ab7-4b6d-9118-36bc15c5d2f0'])->send();
+
+        $this->assertTrue($response->isDeclined());
+        $this->assertSame('Wrong expiry date.', $response->getMessage());
+        $this->assertSame(101, $response->getActionCode());
+        $this->assertSame('466286**6040', $response->getCardMask());
+        $this->assertSame('TEST C', $response->getCardholderName());
+        $this->assertSame('202705', $response->getCardExpiry());
+        $this->assertSame('123456', $response->getApprovalCode());
+        $this->assertSame('2026-11-12 10:03:20', $response->getDate()->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s'));
+    }
+
+    public function test_status_before_a_card_was_entered_has_no_card_details(): void
+    {
+        $response = $this->gateway(answer: '{"errorCode":"0","orderStatus":0,"actionCode":-100,"actionCodeDescription":"No payment attempted yet."}')
+            ->fetchTransaction(['transactionReference' => 'abc'])->send();
+
+        $this->assertNull($response->getCardMask());
+        $this->assertNull($response->getCardholderName());
+        $this->assertNull($response->getApprovalCode());
+        $this->assertNull($response->getDate());
+    }
+
     public function test_credentials_are_required(): void
     {
         $this->expectException(InvalidRequestException::class);

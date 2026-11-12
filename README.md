@@ -65,7 +65,9 @@ $status = $gateway->fetchTransaction(['transactionReference' => $orderId])->send
 | 6 | declined | `isDeclined()` |
 | `null` | unknown order / ING error | none |
 
-`getMessage()` gives the bank's answer for the card (e.g. `Wrong expiry date.`), `getActionCode()` its code, `getTransactionId()` ING's orderNumber, `getAmountInteger()` the amount in bani.
+`getMessage()` gives the bank's answer for the card (e.g. `Wrong expiry date.`), `getActionCode()` its code, `getTransactionId()` ING's orderNumber, `getAmountInteger()` the amount in bani, `getDate()` when the order was registered.
+
+Card details, once the client entered a card: `getCardMask()` (`466286**6040`), `getCardholderName()`, `getCardExpiry()` (`YYYYMM`), `getApprovalCode()` (approved payments only).
 
 ING does **not** notify the merchant's server. Its integration requirements: check the status when the client returns, and automatically about 10 minutes after registration for the clients who don't.
 
@@ -78,7 +80,19 @@ $gateway->capture(['transactionReference' => $orderId, 'amount' => '50.00'])->se
 $gateway->void(['transactionReference' => $orderId])->send();          // reverse.do (same day, before 22:00)
 ```
 
-`deposit.do` and `reverse.do` need extra rights requested from ING. Refunds are done from the ING WebPay console; the API has no refund method.
+### Refund
+
+```php
+$gateway->refund(['transactionReference' => $orderId, 'amount' => '122.89'])->send();  // refund.do — full or partial
+```
+
+Several partial refunds are allowed up to the paid amount. An order that isn't paid answers errorCode 7 (`Refund is impossible for current transaction state`).
+
+`deposit.do`, `reverse.do` and `refund.do` need extra rights requested from ING; without them, the same operations are done from the ING WebPay console.
+
+### Not supported by ING's API
+
+ING sends no server-to-server notification (no webhook/IPN), has no transaction list method, and saved cards cannot be charged through the API (`paymentOrderBinding.do` is not available). Google Pay and Apple Pay appear on ING's payment page without any integration work.
 
 ## Tests
 

@@ -70,4 +70,35 @@ class StatusResponse extends Response
     {
         return isset($this->data['amount']) ? (int) $this->data['amount'] : null;
     }
+
+    /** Masked card number, e.g. `466286**6040`; present once a card was entered. */
+    public function getCardMask(): ?string
+    {
+        return $this->data['cardAuthInfo']['pan'] ?? null;
+    }
+
+    public function getCardholderName(): ?string
+    {
+        return $this->data['cardAuthInfo']['cardholderName'] ?? null;
+    }
+
+    /** Card expiry as `YYYYMM`. */
+    public function getCardExpiry(): ?string
+    {
+        return $this->data['cardAuthInfo']['expiration'] ?? null;
+    }
+
+    /** Bank authorization code, only for approved payments (in `cardAuthInfo`; top level in the short status format). */
+    public function getApprovalCode(): ?string
+    {
+        $code = $this->data['cardAuthInfo']['approvalCode'] ?? $this->data['approvalCode'] ?? null;
+
+        return $code === null ? null : (string) $code;
+    }
+
+    /** When the order was registered at ING (`date` is in milliseconds). */
+    public function getDate(): ?\DateTimeImmutable
+    {
+        return isset($this->data['date']) ? (new \DateTimeImmutable)->setTimestamp(intdiv((int) $this->data['date'], 1000)) : null;
+    }
 }

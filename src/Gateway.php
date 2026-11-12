@@ -6,6 +6,7 @@ use Omnipay\Common\AbstractGateway;
 use Omnipay\IngWebPay\Message\AuthorizeRequest;
 use Omnipay\IngWebPay\Message\CaptureRequest;
 use Omnipay\IngWebPay\Message\PurchaseRequest;
+use Omnipay\IngWebPay\Message\RefundRequest;
 use Omnipay\IngWebPay\Message\StatusRequest;
 use Omnipay\IngWebPay\Message\VoidRequest;
 
@@ -85,6 +86,12 @@ class Gateway extends AbstractGateway
     public function capture(array $options = []): CaptureRequest
     {
         return $this->createRequest(CaptureRequest::class, $options);
+    }
+
+    /** Refunds a paid order, fully or partially (`refund.do`); amount is required. */
+    public function refund(array $options = []): RefundRequest
+    {
+        return $this->createRequest(RefundRequest::class, $options);
     }
 
     /** Reverses (cancels) an authorized payment (`reverse.do`). */
