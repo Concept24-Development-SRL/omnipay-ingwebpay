@@ -2,8 +2,6 @@
 
 **ING WebPay** (ING Bank România) driver for the [Omnipay](https://omnipay.thephpleague.com/) payment processing library, REST API `mpi/rest`.
 
-Based on [`seniorprogramming/omnipay-ingwebpay`](https://github.com/spgwebdev/ingwebpay) (MIT), rewritten: PHP 8.2+, exact amounts in bani (the original rounded up: 1.10 RON was sent as 111), standard Omnipay methods, typed responses for ING's order statuses, no API password in the redirect data, tests.
-
 ## Requirements
 
 - PHP 8.2+ (Laravel 12 and 13 compatible — the only dependency is `omnipay/common` 3.x)
