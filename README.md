@@ -1,0 +1,93 @@
+# concept24/omnipay-ingwebpay
+
+**ING WebPay** (ING Bank România) driver for the [Omnipay](https://omnipay.thephpleague.com/) payment processing library, REST API `mpi/rest`.
+
+Based on [`seniorprogramming/omnipay-ingwebpay`](https://github.com/spgwebdev/ingwebpay) (MIT), rewritten: PHP 8.2+, exact amounts in bani (the original rounded up: 1.10 RON was sent as 111), standard Omnipay methods, typed responses for ING's order statuses, no API password in the redirect data, tests.
+
+## Requirements
+
+- PHP 8.2+ (Laravel 12 and 13 compatible — the only dependency is `omnipay/common` 3.x)
+- an HTTP client for Omnipay, e.g. `php-http/guzzle7-adapter`
+
+## Installation
+
+```bash
+composer require concept24/omnipay-ingwebpay
+```
+
+## Usage
+
+```php
+use Omnipay\Omnipay;
+
+$gateway = Omnipay::create('IngWebPay');           // or new \Omnipay\IngWebPay\Gateway
+$gateway->initialize([
+    'userName' => '…',   // API user from ING
+    'password' => '…',
+    'testMode' => true,  // securepay-uat.ing.ro; false → securepay.ing.ro
+]);
+
+// 1. register the payment and send the client to ING
+$response = $gateway->purchase([
+    'amount'        => '122.89',
+    'currency'      => 'RON',                      // RON (946) or EUR (978); default RON
+    'returnUrl'     => 'https://shop.ro/ing/return',
+    'description'   => 'Order C24-77',
+    'language'      => 'ro',                       // ro / en
+    // 'transactionId' => 'C24-77',                // → orderNumber, only if ING configured your account to receive it
+    // 'email'         => 'client@example.com',
+])->send();
+
+if ($response->isRedirect()) {
+    $orderId = $response->getTransactionReference();   // keep it with the payment: ING's mdOrder
+    $response->redirect();                              // GET to formUrl; ING gives the client 10 minutes
+} else {
+    $response->getMessage();                            // ING error (errorCode in getCode())
+}
+
+// 2. on returnUrl ING adds ?orderId=…
+$status = $gateway->completePurchase()->send();          // reads orderId from the current request
+
+// 3. later, for clients who never came back (ING sends no server notification)
+$status = $gateway->fetchTransaction(['transactionReference' => $orderId])->send();
+```
+
+### Statuses (`getOrderStatusExtended.do`)
+
+| `getOrderStatus()` | ING | Response |
+|---|---|---|
+| 0 | registered, not paid | `isPending()` |
+| 1 | pre-authorized | `isSuccessful()` |
+| 2 | paid | `isSuccessful()` |
+| 3 | cancelled | `isCancelled()` |
+| 4 | reversed | `isCancelled()` |
+| 5 | 3-D Secure in progress at the issuer | `isPending()` |
+| 6 | declined | `isDeclined()` |
+| `null` | unknown order / ING error | none |
+
+`getMessage()` gives the bank's answer for the card (e.g. `Wrong expiry date.`), `getActionCode()` its code, `getTransactionId()` ING's orderNumber, `getAmountInteger()` the amount in bani.
+
+ING does **not** notify the merchant's server. Its integration requirements: check the status when the client returns, and automatically about 10 minutes after registration for the clients who don't.
+
+### Pre-authorization
+
+```php
+$gateway->authorize([...same as purchase...])->send();                  // registerPreAuth.do
+$gateway->capture(['transactionReference' => $orderId])->send();       // deposit.do — no amount = full amount
+$gateway->capture(['transactionReference' => $orderId, 'amount' => '50.00'])->send();
+$gateway->void(['transactionReference' => $orderId])->send();          // reverse.do (same day, before 22:00)
+```
+
+`deposit.do` and `reverse.do` need extra rights requested from ING. Refunds are done from the ING WebPay console; the API has no refund method.
+
+## Tests
+
+```bash
+composer install
+vendor/bin/phpunit                                                    # unit tests, no network
+ING_USER=… ING_PASS=… vendor/bin/phpunit --group uat                  # against ING's test environment
+```
+
+## License
+
+MIT — see [LICENSE](LICENSE).

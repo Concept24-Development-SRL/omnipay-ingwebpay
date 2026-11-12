@@ -1,0 +1,30 @@
+{
+    "name": "concept24/omnipay-ingwebpay",
+    "type": "library",
+    "description": "ING WebPay (ING Bank România) driver for the Omnipay payment processing library",
+    "keywords": ["gateway", "merchant", "omnipay", "pay", "payment", "purchase", "ing", "ingwebpay", "romania"],
+    "license": "MIT",
+    "authors": [
+        {"name": "Concept24", "homepage": "https://concept24.ro"}
+    ],
+    "require": {
+        "php": "^8.2",
+        "omnipay/common": "^3.2"
+    },
+    "require-dev": {
+        "php-http/guzzle7-adapter": "^1.0",
+        "phpunit/phpunit": "^11.0"
+    },
+    "autoload": {
+        "psr-4": {"Omnipay\\IngWebPay\\": "src/"}
+    },
+    "autoload-dev": {
+        "psr-4": {"Omnipay\\IngWebPay\\Tests\\": "tests/"}
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "php-http/discovery": true
+        }
+    }
+}
