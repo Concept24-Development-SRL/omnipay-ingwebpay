@@ -52,15 +52,16 @@ $status = $gateway->fetchTransaction(['transactionReference' => $orderId])->send
 
 ### Statuses (`getOrderStatusExtended.do`)
 
-| `getOrderStatus()` | ING | Response |
+| `getOrderStatus()` (constants on `StatusResponse`) | ING | Response |
 |---|---|---|
 | 0 | registered, not paid | `isPending()` |
 | 1 | pre-authorized | `isSuccessful()` |
 | 2 | paid | `isSuccessful()` |
-| 3 | cancelled | `isCancelled()` |
-| 4 | reversed | `isCancelled()` |
+| 3 | authorization reversed (cancelled before settlement) | `isCancelled()` |
+| 4 | refunded | `isRefunded()` |
 | 5 | 3-D Secure in progress at the issuer | `isPending()` |
-| 6 | declined | `isDeclined()` |
+| 6 | declined — also when the 10-minute payment session expires (`getActionCode()` -2007, `Session time limit`) | `isDeclined()` |
+| 7 | partially refunded | `isRefunded()` |
 | `null` | unknown order / ING error | none |
 
 `getMessage()` gives the bank's answer for the card (e.g. `Wrong expiry date.`), `getActionCode()` its code, `getTransactionId()` ING's orderNumber, `getAmountInteger()` the amount in bani, `getDate()` when the order was registered.
@@ -103,3 +104,8 @@ ING_USER=… ING_PASS=… vendor/bin/phpunit --group uat                  # agai
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+## Changelog
+
+- **1.0.2** — status 4 is a full refund (`StatusResponse::REFUNDED`, `isRefunded()`), not a cancellation; status 7 (partial refund) added; `isCancelled()` now means status 3 only. `StatusResponse::REVERSED` stays as a deprecated alias of `REFUNDED`.
+- **1.0.0** — first release.

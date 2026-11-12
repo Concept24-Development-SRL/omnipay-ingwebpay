@@ -3,8 +3,9 @@
 namespace Omnipay\IngWebPay\Message;
 
 /**
- * `getOrderStatusExtended.do`. ING order statuses: 0 registered, not paid · 1 pre-authorized · 2 paid · 3 cancelled ·
- * 4 reversed · 5 3-D Secure in progress at the issuer · 6 declined.
+ * `getOrderStatusExtended.do`. ING order statuses (same processing platform as BT iPay): 0 registered, not paid ·
+ * 1 pre-authorized · 2 paid · 3 authorization reversed (cancelled) · 4 refunded · 5 3-D Secure in progress at the issuer ·
+ * 6 declined (including the 10-minute payment session expiring, actionCode -2007) · 7 partially refunded.
  */
 class StatusResponse extends Response
 {
@@ -14,13 +15,20 @@ class StatusResponse extends Response
 
     public const PAID = 2;
 
+    /** Authorization reversed (`reverse.do`, or by ING's console): the payment was cancelled before settlement. */
     public const CANCELLED = 3;
 
-    public const REVERSED = 4;
+    /** Fully refunded. */
+    public const REFUNDED = 4;
+
+    /** @deprecated 1.0.0 named status 4 "reversed"; it is a full refund — use REFUNDED. */
+    public const REVERSED = self::REFUNDED;
 
     public const ACS = 5;
 
     public const DECLINED = 6;
+
+    public const PARTIALLY_REFUNDED = 7;
 
     /** Null when the order is unknown or ING returned an error. */
     public function getOrderStatus(): ?int
@@ -40,7 +48,13 @@ class StatusResponse extends Response
 
     public function isCancelled(): bool
     {
-        return in_array($this->getOrderStatus(), [self::CANCELLED, self::REVERSED], true);
+        return $this->getOrderStatus() === self::CANCELLED;
+    }
+
+    /** Fully or partially refunded; getOrderStatus() tells which. */
+    public function isRefunded(): bool
+    {
+        return in_array($this->getOrderStatus(), [self::REFUNDED, self::PARTIALLY_REFUNDED], true);
     }
 
     public function isDeclined(): bool

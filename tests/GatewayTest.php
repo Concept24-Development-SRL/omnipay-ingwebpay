@@ -116,29 +116,30 @@ class GatewayTest extends TestCase
     }
 
     /**
-     * @return array<string, array{int, bool, bool, bool, bool}>
+     * @return array<string, array{int, bool, bool, bool, bool, bool}>
      */
     public static function statuses(): array
     {
-        // status => successful, pending, cancelled, declined
+        // status => successful, pending, cancelled, declined, refunded
         return [
-            'registered'    => [0, false, true, false, false],
-            'preauthorized' => [1, true, false, false, false],
-            'paid'          => [2, true, false, false, false],
-            'cancelled'     => [3, false, false, true, false],
-            'reversed'      => [4, false, false, true, false],
-            '3-D Secure'    => [5, false, true, false, false],
-            'declined'      => [6, false, false, false, true],
+            'registered'             => [0, false, true, false, false, false],
+            'preauthorized'          => [1, true, false, false, false, false],
+            'paid'                   => [2, true, false, false, false, false],
+            'authorization reversed' => [3, false, false, true, false, false],
+            'refunded'               => [4, false, false, false, false, true],
+            '3-D Secure'             => [5, false, true, false, false, false],
+            'declined'               => [6, false, false, false, true, false],
+            'partially refunded'     => [7, false, false, false, false, true],
         ];
     }
 
     #[DataProvider('statuses')]
-    public function test_order_statuses(int $status, bool $successful, bool $pending, bool $cancelled, bool $declined): void
+    public function test_order_statuses(int $status, bool $successful, bool $pending, bool $cancelled, bool $declined, bool $refunded): void
     {
         $response = $this->gateway(answer: '{"errorCode":"0","orderStatus":'.$status.',"actionCode":210,"actionCodeDescription":"TransactionDenied"}')
             ->fetchTransaction(['transactionReference' => 'abc'])->send();
 
-        $this->assertSame([$successful, $pending, $cancelled, $declined], [$response->isSuccessful(), $response->isPending(), $response->isCancelled(), $response->isDeclined()]);
+        $this->assertSame([$successful, $pending, $cancelled, $declined, $refunded], [$response->isSuccessful(), $response->isPending(), $response->isCancelled(), $response->isDeclined(), $response->isRefunded()]);
     }
 
     public function test_unknown_order_has_no_status(): void
