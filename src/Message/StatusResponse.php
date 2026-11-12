@@ -5,7 +5,8 @@ namespace Omnipay\IngWebPay\Message;
 /**
  * `getOrderStatusExtended.do`. ING order statuses (same processing platform as BT iPay): 0 registered, not paid ·
  * 1 pre-authorized · 2 paid · 3 authorization reversed (cancelled) · 4 refunded · 5 3-D Secure in progress at the issuer ·
- * 6 declined (including the 10-minute payment session expiring, actionCode -2007) · 7 partially refunded.
+ * 6 declined (including the 10-minute payment session expiring, actionCode -2007) · 7 partially refunded (platform code;
+ * ING's test environment reports 4 also after a partial refund, and getOrderStatusExtended does not carry the refunded amount).
  */
 class StatusResponse extends Response
 {
@@ -18,7 +19,7 @@ class StatusResponse extends Response
     /** Authorization reversed (`reverse.do`, or by ING's console): the payment was cancelled before settlement. */
     public const CANCELLED = 3;
 
-    /** Fully refunded. */
+    /** Refunded. ING also reports it after a partial refund. */
     public const REFUNDED = 4;
 
     /** @deprecated 1.0.0 named status 4 "reversed"; it is a full refund — use REFUNDED. */

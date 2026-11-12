@@ -58,10 +58,10 @@ $status = $gateway->fetchTransaction(['transactionReference' => $orderId])->send
 | 1 | pre-authorized | `isSuccessful()` |
 | 2 | paid | `isSuccessful()` |
 | 3 | authorization reversed (cancelled before settlement) | `isCancelled()` |
-| 4 | refunded | `isRefunded()` |
+| 4 | refunded — ING's test environment reports it also after a **partial** refund | `isRefunded()` |
 | 5 | 3-D Secure in progress at the issuer | `isPending()` |
 | 6 | declined — also when the 10-minute payment session expires (`getActionCode()` -2007, `Session time limit`) | `isDeclined()` |
-| 7 | partially refunded | `isRefunded()` |
+| 7 | partially refunded (code of the processing platform; not seen from ING) | `isRefunded()` |
 | `null` | unknown order / ING error | none |
 
 `getMessage()` gives the bank's answer for the card (e.g. `Wrong expiry date.`), `getActionCode()` its code, `getTransactionId()` ING's orderNumber, `getAmountInteger()` the amount in bani, `getDate()` when the order was registered.
@@ -85,7 +85,7 @@ $gateway->void(['transactionReference' => $orderId])->send();          // revers
 $gateway->refund(['transactionReference' => $orderId, 'amount' => '122.89'])->send();  // refund.do — full or partial
 ```
 
-Several partial refunds are allowed up to the paid amount. An order that isn't paid answers errorCode 7 (`Refund is impossible for current transaction state`).
+Several partial refunds are allowed up to the paid amount. After any refund, full or partial, ING reports the order with status 4; `getOrderStatusExtended.do` does not say how much was refunded (only ING's short `getOrderStatus.do` shows the remaining `depositAmount`). An order that isn't paid answers errorCode 7 (`Refund is impossible for current transaction state`).
 
 `deposit.do`, `reverse.do` and `refund.do` need extra rights requested from ING; without them, the same operations are done from the ING WebPay console.
 
@@ -101,11 +101,14 @@ vendor/bin/phpunit                                                    # unit tes
 ING_USER=… ING_PASS=… vendor/bin/phpunit --group uat                  # against ING's test environment
 ```
 
+On ING's test payment page (`securepay-uat.ing.ro`), card `4662861119116040`, any future expiry and CVV `203` gives an approved payment; another CVV is declined. 3-D Secure: "Confirmare autentificare". The test API user and password come from ING with the merchant's test access.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
 
 ## Changelog
 
+- **unreleased** — documents that ING reports status 4 also after a partial refund (checked on ING's test environment).
 - **1.0.2** — status 4 is a full refund (`StatusResponse::REFUNDED`, `isRefunded()`), not a cancellation; status 7 (partial refund) added; `isCancelled()` now means status 3 only. `StatusResponse::REVERSED` stays as a deprecated alias of `REFUNDED`.
 - **1.0.0** — first release.
